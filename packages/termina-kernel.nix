@@ -6,6 +6,7 @@
   lib,
   stdenv,
   fetchgit,
+  fetchpatch,
   bc,
   bison,
   cpio,
@@ -42,6 +43,14 @@ stdenv.mkDerivation {
     rev = "a91057729ac86a115c514334de6fde7f715ee8b7";
     hash = "sha256-wTz19Bly3o255VfDYaQWp1H+9vIJL7sEH5Ykkjxe5yk=";
   };
+
+  patches = [
+    # New ARM64 system headers require these types in the host tools.
+    (fetchpatch {
+      url = "https://github.com/torvalds/linux/commit/10a47fb67340bca274276faf855d7d460afd9a7a.patch";
+      hash = "sha256-w6ZnvodW2kS3bqtZVvVN5qDt1Zc7fJvnywki3MBsER0=";
+    })
+  ];
 
   nativeBuildInputs = [
     bc

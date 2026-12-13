@@ -60,6 +60,7 @@ let
   crosvm =
     if ephemeral.enable then
       pkgs.crosvm.overrideAttrs (old: {
+        buildInputs = old.buildInputs ++ [ pkgs.zstd ];
         cargoBuildFeatures = old.cargoBuildFeatures ++ [ "zstd-disk" ];
         cargoCheckFeatures = old.cargoCheckFeatures ++ [ "zstd-disk" ];
       })
