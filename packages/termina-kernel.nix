@@ -23,7 +23,8 @@
   zstd,
 }:
 let
-  kernelVersion = "6.6.147";
+  pin = lib.importJSON ./termina-kernel.json;
+  inherit (pin) kernelVersion;
   isX86 = stdenv.hostPlatform.isx86_64;
   arch = if isX86 then "x86_64" else "arm64";
   flavour = "container-vm-${arch}";
@@ -31,18 +32,11 @@ let
 in
 stdenv.mkDerivation {
   pname = "termina-kernel";
-  # The head of chromeos-6.6 on 2026-09-09. To update: choose a commit
-  # from that branch, set kernelVersion from its Makefile, clear hash,
-  # and build .#termina-kernel to get the new source hash.
   version = "${kernelVersion}-chromeos";
 
   # Gitiles can return truncated archives for this large tree. Fetch the
   # pinned commit over Git instead, with the same source integrity check.
-  src = fetchgit {
-    url = "https://chromium.googlesource.com/chromiumos/third_party/kernel";
-    rev = "a91057729ac86a115c514334de6fde7f715ee8b7";
-    hash = "sha256-wTz19Bly3o255VfDYaQWp1H+9vIJL7sEH5Ykkjxe5yk=";
-  };
+  src = fetchgit { inherit (pin) url rev hash; };
 
   patches = [
     # New ARM64 system headers require these types in the host tools.
