@@ -316,7 +316,9 @@
 
           activationScripts = {
 
-            baguette = ''
+            # NixOS sets up /bin before we add /bin/bash.
+            baguette.deps = [ "binsh" ];
+            baguette.text = ''
               mkdir -p /usr/share/
               ln -sf /etc/zoneinfo /usr/share/
             ''
