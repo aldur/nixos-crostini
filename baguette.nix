@@ -54,34 +54,6 @@
         systemConfig = null; # Filled in by the toplevel builder.
       };
     };
-
-    baguette-env = pkgs.stdenv.mkDerivation {
-      name = "10-baguette-envs.sh";
-      # Vendored from chromiumos/platform2 at
-      # 051c972a75c15d38c7bab7ac017c7550ca6c24f5. Keeping this tiny pinned
-      # file in-tree avoids making every image build depend on Gitiles.
-      src = ./third_party/chromiumos-platform2/10-baguette-envs.sh;
-      dontBuild = true;
-      dontUnpack = true;
-      installPhase = ''
-        cp "$src" "$out"
-        # Interactive shells wait for notify units in interactiveShellInit.
-        # We delete the wait.
-        substituteInPlace "$out" --replace-fail '
-        # Wait until sommelier starts before give the shell to user, max 4 seconds
-        SECONDS=0
-        while ! pgrep -f "sommelier" > /dev/null; do
-          sleep 1
-          SECONDS=$((SECONDS+1))
-          if [[ ''${SECONDS} -ge 4 ]]; then
-            break
-          fi
-        done
-
-        sleep 0.2
-        ' ""
-      '';
-    };
   in
   {
     imports = [
@@ -321,14 +293,13 @@
       # NOTE: maitred reports permissions errors for `/dev/kmsg`
       # but they happen on the standard Debian baguette image as well.
 
-      # This is a hack to reproduce /etc/profile.d in NixOS
-      environment.shellInit = lib.mkBefore ". ${baguette-env}";
+      environment.shellInit = lib.mkBefore ". ${./baguette-env.sh}";
 
       # vsh can open an interactive shell during startup. Wait for actual
       # READY=1 notifications, not a process-name match or a fixed delay.
       # Noninteractive activation must be able to run before user services.
       environment.interactiveShellInit = ''
-        if [ "$(id -u)" -ne 0 ]; then
+        if [ "''${EUID:-$(id -u)}" -ne 0 ]; then
           # Keep a diagnostic shell available if graphics cannot start.
           ${pkgs.coreutils}/bin/timeout 4s systemctl --user start \
             ${lib.escapeShellArgs config.systemd.user.services.garcon.requires} || true

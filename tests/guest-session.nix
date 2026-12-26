@@ -305,6 +305,20 @@ assert (make ../crostini.nix [ settings ]).users.users.alice.linger;
 pkgs.runCommand "crostini-guest-session-configuration"
   { nativeBuildInputs = [ pkgs.libxkbcommon ]; }
   ''
+    (
+      unset DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR XDG_SESSION_TYPE USER
+      . ${../baguette-env.sh}
+      test "$USER" = "$(id -un)"
+      test "$DBUS_SESSION_BUS_ADDRESS" = "unix:path=/run/user/$EUID/bus"
+      test "$XDG_RUNTIME_DIR" = "/run/user/$EUID"
+      test "$XDG_SESSION_TYPE" = wayland
+
+      export USER=guest DBUS_SESSION_BUS_ADDRESS=custom XDG_RUNTIME_DIR=/custom XDG_SESSION_TYPE=tty
+      PATH=/nonexistent
+      . ${../baguette-env.sh}
+      test "$USER:$DBUS_SESSION_BUS_ADDRESS:$XDG_RUNTIME_DIR:$XDG_SESSION_TYPE" = guest:custom:/custom:tty
+    )
+
     # Exercise ChromeOS's default XKB path using the Wayland-only activation.
     mkdir -p root/usr/share
     ${lib.replaceStrings [ "/usr/share/" ] [ "$PWD/root/usr/share/" ] minimal.system.activationScripts.xkb}
