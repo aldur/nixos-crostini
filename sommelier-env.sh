@@ -1,3 +1,10 @@
+# A child shell can inherit all six values from the session.
+if [ -n "${DISPLAY:-}" ] && [ -n "${DISPLAY_LOW_DENSITY:-}" ] &&
+   [ -n "${WAYLAND_DISPLAY:-}" ] && [ -n "${WAYLAND_DISPLAY_LOW_DENSITY:-}" ] &&
+   [ -n "${XCURSOR_SIZE:-}" ] && [ -n "${XCURSOR_SIZE_LOW_DENSITY:-}" ]; then
+  return 0
+fi
+
 # A login can start before the user manager.
 if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -S "$XDG_RUNTIME_DIR/bus" ]; then
   return 0

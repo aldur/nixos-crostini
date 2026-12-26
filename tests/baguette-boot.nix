@@ -383,6 +383,12 @@ let
     manager=$(manager_env as_user '^(WAYLAND_)?DISPLAY(_LOW_DENSITY)?=|^XCURSOR_SIZE(_LOW_DENSITY)?=')
     shell=$(login_env DISPLAY DISPLAY_LOW_DENSITY WAYLAND_DISPLAY WAYLAND_DISPLAY_LOW_DENSITY XCURSOR_SIZE XCURSOR_SIZE_LOW_DENSITY)
     echo "PROBE login-sommelier $([ "$manager" = "$shell" ] && echo match || echo differ) $shell"
+    # A complete login environment needs no second user manager query.
+    as_user bash -lc '
+      systemctl() { echo queried >&2; }
+      test -S "$XDG_RUNTIME_DIR/bus" || exit 1
+      test -z "$(. /etc/profile.d/crostini-sommelier.sh 2>&1)"
+    ' || exit 1
     # An interactive shell imports the displays after the readiness check.
     interactive=$(runuser -u $user -- env -i HOME=/home/$user TERM=xterm bash -ilc 'env' 2>/dev/null | grep -E '^(WAYLAND_)?DISPLAY(_LOW_DENSITY)?=|^XCURSOR_SIZE(_LOW_DENSITY)?=' | LC_ALL=C sort | tr '\n' ' ')
     test "$interactive" = "$manager" || exit 1
