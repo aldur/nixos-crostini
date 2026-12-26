@@ -561,11 +561,8 @@
             where = "/opt/google/cros-containers";
             type = "auto";
             options = "ro";
-            wantedBy = [ "local-fs.target" ];
-            before = [
-              "local-fs.target"
-              "umount.target"
-            ];
+            wantedBy = [ "multi-user.target" ];
+            before = [ "umount.target" ];
             conflicts = [ "umount.target" ];
             unitConfig = {
               DefaultDependencies = false;
