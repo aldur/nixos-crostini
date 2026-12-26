@@ -383,6 +383,9 @@ let
     manager=$(manager_env as_user '^(WAYLAND_)?DISPLAY(_LOW_DENSITY)?=|^XCURSOR_SIZE(_LOW_DENSITY)?=')
     shell=$(login_env DISPLAY DISPLAY_LOW_DENSITY WAYLAND_DISPLAY WAYLAND_DISPLAY_LOW_DENSITY XCURSOR_SIZE XCURSOR_SIZE_LOW_DENSITY)
     echo "PROBE login-sommelier $([ "$manager" = "$shell" ] && echo match || echo differ) $shell"
+    # An interactive shell imports the displays after the readiness check.
+    interactive=$(runuser -u $user -- env -i HOME=/home/$user TERM=xterm bash -ilc 'env' 2>/dev/null | grep -E '^(WAYLAND_)?DISPLAY(_LOW_DENSITY)?=|^XCURSOR_SIZE(_LOW_DENSITY)?=' | LC_ALL=C sort | tr '\n' ' ')
+    test "$interactive" = "$manager" || exit 1
     echo "PROBE login-session $(login_env DBUS_SESSION_BUS_ADDRESS USER XDG_RUNTIME_DIR XDG_SESSION_TYPE)"
     echo "PROBE login-theme $(login_env GTK2_RC_FILES GTK_DATA_PREFIX XCURSOR_THEME)"
 

@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  options,
   ...
 }:
 
@@ -225,15 +226,18 @@ in
       };
 
       # Load the environment populated from `sommelier`, e.g. `DISPLAY`.
-      shellInit = ". /etc/profile.d/crostini-sommelier.sh";
-      etc."profile.d/crostini-sommelier.sh".text = ''
-        # Noninteractive activation and newly provisioned accounts can run
-        # before the user bus exists. There is no display environment to
-        # import yet; do not print a bus error or wait for the session.
-        if [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; then
-          . ${cros-container-guest-tools-src}/cros-sommelier/sommelier.sh
-        fi
-      '';
+      # Interactive Baguette shells read the variables after the readiness check.
+      shellInit =
+        if options ? baguette then
+          ''
+            case "$-" in
+              *i*) [ "''${EUID:-0}" != 0 ] || . /etc/profile.d/crostini-sommelier.sh ;;
+              *) . /etc/profile.d/crostini-sommelier.sh ;;
+            esac
+          ''
+        else
+          ". /etc/profile.d/crostini-sommelier.sh";
+      etc."profile.d/crostini-sommelier.sh".source = ./sommelier-env.sh;
     };
 
     system.activationScripts = {
