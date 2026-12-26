@@ -661,7 +661,6 @@
 
         user.services.cros-notificationd = lib.mkIf config.baguette.notifications.enable {
           description = "Chromium OS Notification Server";
-          after = [ "opt-google-cros\\x2dcontainers.mount" ];
 
           serviceConfig = {
             Type = "dbus";
