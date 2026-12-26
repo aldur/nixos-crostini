@@ -330,8 +330,8 @@ in
                               --stable-scaling \
                               --enable-linux-dmabuf \
                               sh -c \
-                                  "systemctl --user set-environment ''${WAYLAND_DISPLAY_VAR}=$''${WAYLAND_DISPLAY}; \
-                                   systemctl --user import-environment SOMMELIER_VERSION"
+                                  "systemctl --user set-environment ''${WAYLAND_DISPLAY_VAR}=$''${WAYLAND_DISPLAY} \
+                                   $''${SOMMELIER_VERSION:+SOMMELIER_VERSION=$$SOMMELIER_VERSION}"
               '';
               ExecStopPost = "/opt/google/cros-containers/bin/guest_service_failure_notifier sommelier";
             };
@@ -371,9 +371,9 @@ in
                   --enable-xshape \
                   --enable-linux-dmabuf \
                   sh -c \
-                      "systemctl --user set-environment ''${DISPLAY_VAR}=$''${DISPLAY}; \
-                       systemctl --user set-environment ''${XCURSOR_SIZE_VAR}=$''${XCURSOR_SIZE}; \
-                       systemctl --user import-environment SOMMELIER_VERSION; \
+                      "systemctl --user set-environment ''${DISPLAY_VAR}=$''${DISPLAY} \
+                       ''${XCURSOR_SIZE_VAR}=$''${XCURSOR_SIZE} \
+                       $''${SOMMELIER_VERSION:+SOMMELIER_VERSION=$$SOMMELIER_VERSION}; \
                        touch ''${HOME}/.Xauthority; \
                        flock ''${XDG_RUNTIME_DIR}/sommelier-xauth.lock xauth -f ''${HOME}/.Xauthority add $''${DISPLAY} . $(xxd -l 16 -p /dev/urandom); \
                        . /etc/sommelierrc"
