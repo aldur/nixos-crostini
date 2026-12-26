@@ -41,18 +41,27 @@ alternate baseline/candidate runs to reduce host-load and cache bias. The
 runner to a downstream NixOS configuration. Pass `extraSystemUnits = [ "example.service" ];`
 to include configuration-specific services in its timing records.
 
-The runner also accepts repeatable `--kernel-param` arguments, matching
-`vmc start`. To compare early console detection:
+## Console detection
+
+Baguette sets `systemd.tty.term.console=dumb` before systemd probes the
+ChromeOS log console. It keeps an explicit `TERM=` or
+`systemd.tty.term.console=` from the host. The wrapper uses systemd's
+internal `SYSTEMD_PROC_CMDLINE` interface. It does not change `/proc/cmdline`.
+
+To measure boot without the wrapper, set the following option in the guest
+and build its benchmark again.
+
+```nix
+boot.systemdExecutable = "/run/current-system/systemd/lib/systemd/systemd";
+```
+
+The runner accepts repeatable `--kernel-param` arguments. For example, test
+the host setting with the wrapper disabled.
 
 ```sh
 /tmp/baguette-runner/bin/baguette-benchmark --output /tmp/baguette-console-timings \
   --runs 5 --kernel-param systemd.tty.term.console=dumb
 ```
-
-This declares ChromeOS's log console before systemd's early terminal detection,
-avoiding an unanswered terminal-type query on affected systemd versions. The
-module's manager environment takes effect later and cannot prevent that query.
-The extra arguments are recorded with the run inputs.
 
 For a real Chromebook, start a separate test VM with
 `vmc start --vm-type BAGUETTE --no-shell <name>`. Record elapsed host

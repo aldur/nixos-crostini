@@ -138,6 +138,7 @@
         baguette-boot-termina = self.lib.mkBaguetteSmokeTest {
           configuration = baguetteNixosFor system;
           name = "baguette-boot-termina";
+          checkConsole = true;
         };
         baguette-ephemeral = import ./tests/baguette-ephemeral.nix { inherit (nixpkgs) lib; } {
           configuration = baguetteNixosFor system;

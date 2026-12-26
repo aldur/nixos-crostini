@@ -12,6 +12,7 @@ in
   user ? shared.defaultUser "baguette-smoke" configuration,
   probeFiles ? { },
   extraProbe ? "",
+  checkConsole ? false,
   extraChecks ? [ ],
   # Restart crosvm on the same writable disk after each guest poweroff.
   reboots ? 0,
@@ -147,6 +148,21 @@ let
       ''}
       echo "PROBE init $(readlink /sbin/init)"
       echo "PROBE usermod $(readlink /usr/sbin/usermod)"
+      ${lib.optionalString checkConsole ''
+        # The manager must keep the console default across a re-exec.
+        check_cmdline() {
+          local expected
+          expected="SYSTEMD_PROC_CMDLINE=$(cat /proc/cmdline) systemd.tty.term.console=dumb"
+          tr '\0' '\n' < /proc/1/environ | grep -Fx -- "$expected" > /dev/null
+          in_session bash -c '! [[ -v SYSTEMD_PROC_CMDLINE ]]'
+        }
+
+        check_cmdline
+        systemctl daemon-reexec
+        systemctl show --property=Version > /dev/null
+        check_cmdline
+        echo "PROBE systemd-cmdline preserved-after-reexec"
+      ''}
       ${extra}
 
       # Check both managers after the applications have run as well.
@@ -271,6 +287,7 @@ let
       "unit systemd-timesyncd.service ${if cfg.services.timesyncd.enable then "active" else "inactive"}$"
       "virtwl user=allowed other=denied$"
     ]
+    ++ lib.optional checkConsole "systemd-cmdline preserved-after-reexec$"
     ++ lib.optional ephemeral.enable "base disk rejects root writes$"
     ++ (
       [

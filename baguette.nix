@@ -213,6 +213,21 @@
         loader.initScript.enable = true;
       };
 
+      # PID 1 probes the log console before it reads ManagerEnvironment.
+      # SYSTEMD_PROC_CMDLINE is an internal systemd test interface.
+      boot.systemdExecutable = lib.mkDefault (
+        toString (
+          pkgs.writeShellScript "baguette-systemd" ''
+            cmdline=$(< /proc/cmdline)
+            case " $cmdline " in
+              *" systemd.tty.term.console="*|*" TERM="*) ;;
+              *) export SYSTEMD_PROC_CMDLINE="$cmdline systemd.tty.term.console=dumb" ;;
+            esac
+            exec /run/current-system/systemd/lib/systemd/systemd "$@"
+          ''
+        )
+      );
+
       # Filesystem configuration
       fileSystems =
         if ephemeral.enable then
@@ -557,9 +572,7 @@
           # mount jobs for a full second, including the ChromeOS tools disk.
           SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST = lib.mkDefault "64";
 
-          # ChromeOS captures this console as a log; it cannot answer ANSI
-          # size queries. Set TERM after PID 1's early terminal autodetection.
-          # ManagerEnvironment affects PID 1, not the shells started by vsh.
+          # Limit TERM to the manager. vsh sets the terminal type for shells.
           TERM = lib.mkDefault "dumb";
         };
 
