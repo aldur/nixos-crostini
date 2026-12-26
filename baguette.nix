@@ -615,6 +615,10 @@
             # Shell access comes through vshd. An unattached serial getty
             # competes with the boot log and probes ChromeOS's console.
             "serial-getty@".enable = lib.mkDefault false;
+            reload-systemd-vconsole-setup.enable = lib.mkDefault false;
+
+            # Keep the build-time check for logrotate.
+            logrotate-checkconf.enable = lib.mkDefault false;
 
             vshd = {
               description = "vshd";
