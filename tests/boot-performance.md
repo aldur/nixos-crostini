@@ -21,12 +21,15 @@ the expected Termina kernel, no failed units, and successful VM shutdown. Logs,
 input hashes, the exact system store path, per-boot results, and median/min/max
 summaries are saved. A failure stops the run and preserves its logs and disk.
 
-Times are seconds on the guest's monotonic clock since kernel startup. Use the
-larger of `system/manager/FinishTimestampMonotonic` and
-`user/garcon.service/ActiveEnterTimestampMonotonic` when comparing completion of
-both system and guest-session startup. `systemd-analyze time` alone can finish
-before the user services. A service's startup duration is its active-enter
-timestamp minus its inactive-exit timestamp. The probe's polling and VM shutdown
+Times are seconds on the guest's monotonic clock since kernel startup.
+Use `startup` to compare boots. For each boot, the runner takes the larger of
+`system/manager/FinishTimestampMonotonic` and
+`user/garcon.service/ActiveEnterTimestampMonotonic` before it calculates the median.
+`systemd-analyze time` alone can finish before the user services.
+Subtract `InactiveExitTimestampMonotonic` from `ActiveEnterTimestampMonotonic`
+to get the start duration of an active service. For a completed oneshot
+with no active timestamp, use `InactiveEnterTimestampMonotonic` as the end.
+The probe's polling and VM shutdown
 duration are not included in those timestamps.
 
 The tools disk, host compositor, and ChromeOS daemons are fixtures. The garcon

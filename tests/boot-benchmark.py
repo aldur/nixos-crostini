@@ -32,6 +32,10 @@ def timings(log):
     ]
     if any(result.get(key, 0) <= 0 for key in required):
         raise RuntimeError("Incomplete boot timing records")
+    result["startup"] = max(
+        result["system/manager/FinishTimestampMonotonic"],
+        result["user/garcon.service/ActiveEnterTimestampMonotonic"],
+    )
     return result
 
 
@@ -125,7 +129,7 @@ def main():
                                 "vm_lifetime_seconds": elapsed, "seconds": metrics})
                 (output / "results.json").write_text(json.dumps(records, indent=2) + "\n")
                 print(f"{directory.name}: garcon guest start {metrics['user/garcon.service/ActiveEnterTimestampMonotonic']:.3f}s, "
-                      f"boot finished {metrics['system/manager/FinishTimestampMonotonic']:.3f}s", flush=True)
+                      f"startup {metrics['startup']:.3f}s, system finished {metrics['system/manager/FinishTimestampMonotonic']:.3f}s", flush=True)
             disk.unlink()
     finally:
         ready.close()
