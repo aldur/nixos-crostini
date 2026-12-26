@@ -137,6 +137,15 @@ assert reenabled.services.timesyncd.enable && reenabled.boot.kexec.enable;
 assert valid.baguette.portListener.enable && valid.baguette.notifications.enable;
 assert valid.systemd.services.cros-port-listener.enable;
 assert valid.systemd.user.services.cros-notificationd.enable;
+assert lib.all
+  (
+    dir: lib.elem dir (lib.splitString ":" valid.systemd.user.services.garcon.environment.XDG_DATA_DIRS)
+  )
+  [
+    "%h/.nix-profile/share"
+    "/etc/profiles/per-user/%u/share"
+    "/run/current-system/sw/share"
+  ];
 assert valid.crostini.sommelier.xwayland.enable && valid.crostini.extraTools.enable;
 assert lib.all (c: failures c == [ ]) [
   minimal

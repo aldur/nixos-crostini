@@ -310,8 +310,7 @@ in
               XDG_CONFIG_HOME = "%h/.config";
               XDG_CURRENT_DESKTOP = "X-Generic";
               XDG_SESSION_TYPE = "wayland";
-              # FIXME: These paths do not work under nixos
-              XDG_DATA_DIRS = "%h/.local/share:%h/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share";
+              XDG_DATA_DIRS = "%h/.local/share:%h/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:%h/.nix-profile/share:/etc/profiles/per-user/%u/share:/run/current-system/sw/share:/usr/local/share:/usr/share";
               # PATH = "/usr/local/sbin:/usr/local/bin:/usr/local/games:/usr/sbin:/usr/bin:/usr/games:/sbin:/bin";
             };
           };
