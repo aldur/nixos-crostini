@@ -41,6 +41,12 @@
         btrfs = pkgs.btrfs-progs;
         systemd = config.systemd.package;
         persistMachineId = lib.boolToString ephemeral.persistMachineId;
+        # Leave custom mount options and dependencies to systemd.
+        mountState =
+          lib.optionalString (config.fileSystems.${ephemeral.stateMountPoint}.options == [ "subvol=state" ])
+            ''
+              ${pkgs.util-linux}/bin/mount --mkdir -t btrfs -o subvol=state /dev/vdc ${lib.escapeShellArg "/run/newroot${ephemeral.stateMountPoint}"}
+            '';
         tmpfsSize = ephemeral.tmpfsSize;
         overlayOptions = lib.escapeShellArg (lib.concatStringsSep "," overlayOptions);
         earlyMountScript = config.system.build.earlyMountScript;

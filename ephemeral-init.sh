@@ -48,7 +48,6 @@ if @persistMachineId@; then
   # This must precede stage 2: systemd caches the ID at startup.
   @coreutils@/bin/install -D -m 0444 "$machine_id_file" /run/newroot/etc/machine-id
 fi
-@utilLinux@/bin/umount /run/btrfs
 
 # Mount NixOS's early filesystems here so stage 2 does not hide
 # /run/ephemeral with a new /run tmpfs. Stage 2 skips this if /proc/1 exists.
@@ -57,6 +56,10 @@ specialMount() {
   @utilLinux@/bin/mount -n -t "$4" -o "$3" "$1" "/run/newroot$2"
 }
 source @earlyMountScript@
+
+# Keep the filesystem open when we release the top-level mount.
+@mountState@
+@utilLinux@/bin/umount /run/btrfs
 
 @coreutils@/bin/mkdir -p /run/newroot/run/ephemeral /run/newroot/oldroot
 @utilLinux@/bin/mount --move /run/ephemeral /run/newroot/run/ephemeral
