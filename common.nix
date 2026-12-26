@@ -377,8 +377,8 @@ in
                       "systemctl --user set-environment ''${DISPLAY_VAR}=$''${DISPLAY} \
                        ''${XCURSOR_SIZE_VAR}=$''${XCURSOR_SIZE} \
                        $''${SOMMELIER_VERSION:+SOMMELIER_VERSION=$$SOMMELIER_VERSION}; \
-                       touch ''${HOME}/.Xauthority; \
-                       flock ''${XDG_RUNTIME_DIR}/sommelier-xauth.lock xauth -f ''${HOME}/.Xauthority add $''${DISPLAY} . $(xxd -l 16 -p /dev/urandom); \
+                       test -e ''${HOME}/.Xauthority || touch ''${HOME}/.Xauthority; \
+                       flock --no-fork ''${XDG_RUNTIME_DIR}/sommelier-xauth.lock xauth -f ''${HOME}/.Xauthority add $''${DISPLAY} . $(xxd -l 16 -p /dev/urandom); \
                        . /etc/sommelierrc"
               '';
               ExecStopPost = "/opt/google/cros-containers/bin/guest_service_failure_notifier sommelier-x";
