@@ -10,7 +10,18 @@
   let
     ephemeral = config.baguette.ephemeralRoot;
     resizeMountPoint = if ephemeral.enable then ephemeral.stateMountPoint else "/";
-    resizeCommand = "${pkgs.btrfs-progs}/bin/btrfs filesystem resize max ${lib.escapeShellArg resizeMountPoint}";
+    resizeDevice = if ephemeral.enable then "/dev/vdc" else "/dev/vdb";
+    resizeCommand = pkgs.writeShellScript "baguette-resize" ''
+      set -eu
+      target=${lib.escapeShellArg resizeMountPoint}
+      # The image has one Btrfs device. Check again after each disk expansion.
+      if size=$(${pkgs.util-linux}/bin/findmnt -bn -o SIZE -M "$target") &&
+         capacity=$(${pkgs.util-linux}/bin/blockdev --getsize64 ${resizeDevice}) &&
+         [ "$size" = "$capacity" ]; then
+        exit 0
+      fi
+      exec ${pkgs.btrfs-progs}/bin/btrfs filesystem resize max "$target"
+    '';
     overlayOptions = [
       "lowerdir=/run/ephemeral/lower"
       "upperdir=/run/ephemeral/upper"
@@ -331,19 +342,11 @@
                 ln -sf ${pkgs.shadow}/bin/usermod /usr/sbin/usermod
                 ln -sf ${lib.getExe pkgs.bashInteractive} /bin/bash
               ''
-            # Resize the available space to the one provided by Baguette
-            + (
-              if ephemeral.enable then
-                ''
-                  # At boot, systemd mounts state after activation.
-                  if ${pkgs.util-linux}/bin/mountpoint -q ${lib.escapeShellArg ephemeral.stateMountPoint}; then
-                    ${resizeCommand}
-                  fi
-                ''
-              else
-                resizeCommand + "\n"
-            )
             + ''
+              # At boot the service can run in parallel with other units.
+              if [ -d /run/systemd/system ] && ${pkgs.util-linux}/bin/mountpoint -q ${lib.escapeShellArg resizeMountPoint}; then
+                ${resizeCommand}
+              fi
               ln -sf "$systemConfig/${imageInit}" /sbin/init
             ''
             # The init script builder of nixpkgs compares the filesystem of
@@ -596,19 +599,14 @@
               LIBMOUNT_FORCE_MOUNT2 = "always";
             };
 
-            # Activation runs before systemd mounts state.
-            baguette-resize = lib.mkIf ephemeral.enable {
+            baguette-resize = {
               description = "Grow the persistent filesystem to the disk size";
-              wantedBy = [ "local-fs.target" ];
-              before = [ "local-fs.target" ];
-              unitConfig = {
-                DefaultDependencies = false;
-                RequiresMountsFor = ephemeral.stateMountPoint;
-              };
+              wantedBy = [ "multi-user.target" ];
+              unitConfig.RequiresMountsFor = resizeMountPoint;
               serviceConfig = {
                 Type = "oneshot";
                 RemainAfterExit = true;
-                ExecStart = resizeCommand;
+                ExecStart = toString resizeCommand;
               };
             };
 
