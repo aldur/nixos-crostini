@@ -89,3 +89,8 @@ passes it through
 to Baguette's kernel. This is a host launch option, not a persistent image setting;
 repeat it on subsequent manual starts. Do not assume Terminal-app launches retain
 it. Setting NixOS `boot.kernelParams` cannot configure the ChromeOS-owned kernel.
+
+## Local image builds
+
+Use `nix build .#baguette-zimage-dev` for local tests. It uses zstd level 3.
+The release image and benchmark use level 19.

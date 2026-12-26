@@ -120,6 +120,10 @@
           baguette-tarball = baguette-nixos.config.system.build.tarball;
           baguette-image = baguette-nixos.config.system.build.btrfsImage;
           baguette-zimage = baguette-nixos.config.system.build.btrfsImageCompressed;
+          baguette-zimage-dev =
+            (baguette-nixos.extendModules {
+              modules = [ { baguette.imageCompression.level = nixpkgs.lib.mkForce 3; } ];
+            }).config.system.build.btrfsImageCompressed;
           baguette-benchmark = self.lib.mkBaguetteBenchmark { configuration = baguette-nixos; };
 
           default = self.packages.${system}.lxc-image-and-metadata;
