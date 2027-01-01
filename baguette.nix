@@ -385,6 +385,7 @@
                 {
                   nativeBuildInputs = [
                     pkgs.btrfs-progs
+                    pkgs.fakeroot
                     pkgs.util-linux
                   ];
                 }
@@ -411,9 +412,10 @@
                   img="$out/baguette_rootfs.img"
                   truncate -s ${toString config.virtualisation.diskImageSize}M "$img"
 
-                  # Use a user namespace rather than fakeroot because
-                  # mkfs.btrfs traverses --rootdir with glibc nftw().
-                  unshare -r mkfs.btrfs -f -L nixos-root \
+                  # Use the sorted walk so fakeroot can set ownership. The
+                  # default glibc nftw() walk bypasses fakeroot.
+                  DETERMINISTIC_SEED=1 SOURCE_DATE_EPOCH=1 \
+                    fakeroot mkfs.btrfs -f -L nixos-root -U "$(uuidgen)" \
                     --rootdir "$TMPDIR/root" \
                     --subvol ${subvolType}:rootfs_subvol \
                     "$img"
