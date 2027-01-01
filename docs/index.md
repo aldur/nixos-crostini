@@ -41,7 +41,7 @@ Use your guest's option reference for types, defaults, and examples.
 
 | Task | Documentation |
 | --- | --- |
-| Set Baguette image resources | [Disk size](baguette.md#virtualisationdiskimagesize), [build memory](baguette.md#virtualisationbuildmemorysize) |
+| Set Baguette image size | [Disk size](baguette.md#virtualisationdiskimagesize) |
 | Start Baguette with an ephemeral root | [Ephemeral root guide](baguette-ephemeral-root.md) |
 | Run Wayland applications without X11 | [Baguette](baguette.md#crostinisommelierxwaylandenable), [LXC](crostini.md#crostinisommelierxwaylandenable) |
 | Remove optional command-line tools | [Baguette](baguette.md#crostiniextratoolsenable), [LXC](crostini.md#crostiniextratoolsenable) |

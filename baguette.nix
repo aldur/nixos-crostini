@@ -61,6 +61,10 @@
 
       "${modulesPath}/profiles/qemu-guest.nix"
       "${modulesPath}/image/file-options.nix"
+      (lib.mkRemovedOptionModule [
+        "virtualisation"
+        "buildMemorySize"
+      ] "The Baguette Btrfs image builds directly with mkfs.btrfs and no longer uses a build VM.")
     ];
 
     options = with lib; {
@@ -138,14 +142,6 @@
           default = 0;
           description = "Set the compression worker count. Use zero for all CPUs.";
         };
-      };
-
-      virtualisation.buildMemorySize = mkOption {
-        type = types.ints.positive;
-        default = 1024;
-        description = ''
-          Set the memory size of the image build VM in MiB.
-        '';
       };
 
       virtualisation.diskImageSize = mkOption {
@@ -380,86 +376,50 @@
               ];
             };
 
-            # Build btrfs image using vmTools with subvolume
+            # Build the Btrfs image directly with mkfs.btrfs without a VM.
             btrfsImage =
               let
-                img = pkgs.vmTools.runInLinuxVM (
-                  pkgs.runCommand "nixos-baguette-btrfs.img"
-                    {
-                      memSize = config.virtualisation.buildMemorySize;
-                      preVM = ''
-                        # Create disk image with configured size
-                        ${pkgs.qemu}/bin/qemu-img create -f raw disk.img ${toString config.virtualisation.diskImageSize}M
-                      '';
-                      postVM = ''
-                        mkdir -p $out
-                        mv disk.img $out/baguette_rootfs.img
-                        echo "Done! Image created at $out"
-                      '';
-                      QEMU_OPTS = "-drive file=disk.img,format=raw,if=virtio,cache=unsafe";
-                      buildInputs = [
-                        pkgs.btrfs-progs
-                        pkgs.util-linux
-                      ];
-                    }
-                    ''
-                      set -x
-
-                      # The disk is available as /dev/vda in the VM
-                      echo "Formatting /dev/vda as btrfs..."
-                      mkfs.btrfs -f -L nixos-root /dev/vda
-
-                      # Mount it
-                      echo "Mounting filesystem..."
-                      mkdir -p /mnt
-                      mount /dev/vda /mnt
-
-                      # Create a subvolume for the rootfs (matching ChromeOS convention)
-                      echo "Creating rootfs subvolume..."
-                      btrfs subvolume create /mnt/rootfs_subvol
-
-                      # Extract the tarball into the subvolume
-                      echo "Extracting rootfs from tarball into subvolume..."
-                      tar -C /mnt/rootfs_subvol -xf ${config.system.build.tarball}/tarball/*.tar
-
-                      # Register with the guest's own Nix version/schema at
-                      # image build time. This can involve thousands of
-                      # SQLite writes on Chromebook storage at first boot.
-                      # A chroot keeps all state and GC-root links at their
-                      # final paths; no builder state or machine identity is
-                      # copied into the image. Tarballs keep their fallback.
-                      mount --bind /dev /mnt/rootfs_subvol/dev
-                      mount -t proc proc /mnt/rootfs_subvol/proc
-                      env -i HOME=/root NIX_REMOTE=local ${pkgs.coreutils}/bin/chroot /mnt/rootfs_subvol \
-                        ${config.nix.package.out}/bin/nix-store --load-db \
-                        < /mnt/rootfs_subvol/nix-path-registration
-                      env -i HOME=/root NIX_REMOTE=local ${pkgs.coreutils}/bin/chroot /mnt/rootfs_subvol \
-                        ${config.nix.package.out}/bin/nix-env -p /nix/var/nix/profiles/system \
-                        --set ${config.system.build.toplevel}
-                      umount /mnt/rootfs_subvol/proc /mnt/rootfs_subvol/dev
-                      rm /mnt/rootfs_subvol/nix-path-registration
-                      ${lib.optionalString ephemeral.enable ''
-                        btrfs property set -ts /mnt/rootfs_subvol ro true
-                      ''}
-                      # Get the subvolume ID
-                      echo "Getting subvolume ID..."
-                      subvol_id=$(btrfs subvolume list /mnt | grep rootfs_subvol | awk '{print $2}')
-                      echo "Subvolume ID: $subvol_id"
-
-                      # Set the subvolume as default
-                      echo "Setting default subvolume..."
-                      btrfs subvolume set-default "$subvol_id" /mnt
-
-                      # Sync and unmount
-                      echo "Syncing..."
-                      sync
-                      umount /mnt
-                    ''
-                );
+                subvolType = if ephemeral.enable then "default-ro" else "default";
               in
-              lib.overrideDerivation img (old: {
-                requiredSystemFeatures = [ ]; # Allow building even without kvm
-              });
+              pkgs.runCommand "nixos-baguette-btrfs.img"
+                {
+                  nativeBuildInputs = [
+                    pkgs.btrfs-progs
+                    pkgs.util-linux
+                  ];
+                }
+                ''
+                  rootfs="$TMPDIR/root/rootfs_subvol"
+                  mkdir -p "$rootfs"
+
+                  tar -C "$rootfs" -xpf ${config.system.build.tarball}/tarball/*.tar
+
+                  # Register with the guest's own Nix version/schema at
+                  # image build time. This avoids thousands of SQLite writes
+                  # on Chromebook storage at first boot. Tarballs keep their
+                  # fallback.
+                  env -i HOME="$TMPDIR/home" NIX_REMOTE="local?root=$rootfs" \
+                    ${config.nix.package.out}/bin/nix-store --load-db \
+                    < "$rootfs/nix-path-registration"
+                  rm "$rootfs/nix-path-registration"
+
+                  mkdir -p "$rootfs/nix/var/nix/profiles"
+                  ln -s ${config.system.build.toplevel} "$rootfs/nix/var/nix/profiles/system-1-link"
+                  ln -s system-1-link "$rootfs/nix/var/nix/profiles/system"
+
+                  mkdir -p "$out"
+                  img="$out/baguette_rootfs.img"
+                  truncate -s ${toString config.virtualisation.diskImageSize}M "$img"
+
+                  # Use a user namespace rather than fakeroot because
+                  # mkfs.btrfs traverses --rootdir with glibc nftw().
+                  unshare -r mkfs.btrfs -f -L nixos-root \
+                    --rootdir "$TMPDIR/root" \
+                    --subvol ${subvolType}:rootfs_subvol \
+                    "$img"
+
+                  btrfs check "$img"
+                '';
 
             btrfsStateImage =
               pkgs.runCommand "nixos-baguette-state"
